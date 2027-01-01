@@ -1,0 +1,961 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0a">
+<title>FLASH BACK</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0a0a;color:#ccc;font:13px system-ui,sans-serif}
+
+#app{display:flex;flex-direction:column;height:100%}
+
+/* ── home screen (app grid) ── */
+#home{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 12px 14px;overflow:hidden;background:radial-gradient(140% 90% at 50% -10%,#182033 0%,#0b0b10 60%),#0b0b10}
+.hHead{flex-shrink:0;width:100%;text-align:center}
+.hTitle{font:bold clamp(17px,3.6vmin,24px) system-ui;color:#eee;letter-spacing:.18em;text-align:center}
+.hSub{font:12px system-ui;color:#777;margin-top:4px;text-align:center}
+/* one screenful of icons at a time; JS sizes --cols/--rowH/--icon from the
+   window so the grid keeps its shape in portrait (tall) and landscape (wide) */
+.hView{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+.hClip{position:relative;overflow:hidden;width:100%;height:var(--pageH,60vh)}
+.hGrid{display:grid;grid-template-columns:repeat(var(--cols,4),1fr);gap:var(--gap,14px);grid-auto-rows:var(--rowH,110px);width:100%;transform:translateY(calc(-1 * var(--pageN,0) * var(--pageH,0px)));transition:transform .26s cubic-bezier(.25,.8,.3,1);will-change:transform}
+.app{background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--lblGap,6px);width:100%;min-width:0;touch-action:manipulation}
+.app:active .ico{transform:scale(.9)}
+.ico{position:relative;width:var(--icon,58px);height:var(--icon,58px);border-radius:calc(var(--icon,58px) * .26);overflow:hidden;display:flex;align-items:center;justify-content:center;font:bold calc(var(--icon,58px) * .42)/1 system-ui;color:#fff;background:linear-gradient(135deg,#555,#222);box-shadow:0 5px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .08s}
+.ico .fb,.mico .fb{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.ico img,.mico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lbl{font:11px system-ui;color:#bbb;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hDots{flex-shrink:0;display:flex;gap:6px;justify-content:center;align-items:center;min-height:8px}
+.hDots i{width:6px;height:6px;border-radius:50%;background:#3a3a3a;display:block;cursor:pointer}
+.hDots i.on{background:#4af}
+.hAct{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%;max-width:420px;flex-shrink:0}
+.hBtn{width:100%;padding:12px 10px;background:#242424;border:1px solid #333;border-radius:10px;color:#eee;font:14px system-ui;cursor:pointer;text-align:center;touch-action:manipulation}
+.hBtn:active{background:#2f2f2f;border-color:#4af}
+.hMsg{font:12px system-ui;color:#8ab;min-height:16px;text-align:center;word-break:break-all}
+/* load button + ？ help button in one row */
+.hRow{display:flex;gap:8px;width:100%}
+.hRow .hBtn{width:auto}
+#loadSwf{flex:1;min-width:0}
+#helpBtn{flex:0 0 46px;font-size:16px;padding:12px 0}
+
+/* ── left panel (menu button + dpad-landscape) ── */
+#left{flex-shrink:0;background:#141414;border-right:1px solid #2a2a2a;padding:6px 8px;display:flex;flex-direction:column}
+#topbar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#menuBtn{width:34px;height:34px;flex-shrink:0;border-radius:8px;background:#222;border:1px solid #3a3a3a;color:#ddd;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#menuBtn:active{background:#2f2f2f;border-color:#4af}
+#gameName{font:13px monospace;color:#ddd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── stage area ── */
+#stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0;padding:4px}
+#wrapper{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#000}
+canvas{width:100%;height:100%;background:#000;box-shadow:0 0 20px #000}
+
+/* ── right panel (dpad-portrait + numpad) ── */
+#right{flex-shrink:0;background:#141414;border-left:1px solid #2a2a2a;padding:6px 8px;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;padding-bottom:42px}
+
+/* ── menu overlay ── */
+#menu{position:fixed;inset:0;z-index:50;visibility:hidden;opacity:0;transition:opacity .15s}
+#menu.open{visibility:visible;opacity:1}
+#menuBd{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+#menuPanel{position:absolute;top:0;left:0;bottom:0;width:min(300px,86vw);background:#161616;border-right:1px solid #2a2a2a;padding:14px;overflow:auto}
+.mHead{display:flex;align-items:center;justify-content:space-between;font:bold 15px system-ui;color:#eee;margin-bottom:12px}
+#menuClose{background:none;border:0;color:#aaa;font-size:18px;cursor:pointer;padding:4px 8px}
+.mBtn{display:flex;align-items:center;gap:10px;width:100%;padding:11px 10px;margin-bottom:8px;background:#242424;border:1px solid #333;border-radius:10px;color:#eee;font:14px system-ui;cursor:pointer;text-align:left;touch-action:manipulation}
+.mBtn:active{background:#2f2f2f;border-color:#4af}
+/* .mBtn's display:flex overrides the UA [hidden]{display:none} (author sheet
+   beats UA), which kept #mZip visible before any conversion: clicking it then
+   hit downloadZip()'s `if(!CONV) return` and nothing happened. */
+.mBtn[hidden]{display:none}
+.mLabel{font:11px system-ui;color:#777;margin:12px 0 6px;letter-spacing:.08em}
+.mGame{display:flex;align-items:center;gap:10px;width:100%;padding:8px;margin-bottom:6px;background:#1e1e1e;border:1px solid #2e2e2e;border-radius:8px;color:#ddd;font:13px monospace;cursor:pointer;text-align:left;touch-action:manipulation}
+.mGame:active{background:#2a2a2a;border-color:#4af}
+.mico{position:relative;width:26px;height:26px;border-radius:7px;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;font:bold 13px/1 system-ui;color:#fff;background:linear-gradient(135deg,#555,#222)}
+.mdim{margin-left:auto;color:#777;font-size:11px}
+.mnm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── help modal (how to open your own SWF) ── */
+#help{position:fixed;inset:0;z-index:60;visibility:hidden;opacity:0;transition:opacity .15s;display:flex;align-items:center;justify-content:center}
+#help.open{visibility:visible;opacity:1}
+#helpBd{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+#helpPanel{position:relative;width:min(420px,90vw);max-height:82vh;overflow:auto;background:#161616;border:1px solid #2a2a2a;border-radius:12px;padding:16px 16px 14px}
+#helpClose{background:none;border:0;color:#aaa;font-size:18px;cursor:pointer;padding:4px 8px}
+.hHelpBody{font:13px/1.7 system-ui;color:#ccc}
+.hHelpBody h4{font:12px system-ui;color:#8ab;margin:12px 0 2px;letter-spacing:.06em}
+.hHelpBody p{margin:2px 0}
+.hHelpBody code{font:12px monospace;background:#242424;border:1px solid #333;border-radius:4px;padding:1px 5px}
+
+/* ── full-screen drop hint (drag & drop a SWF anywhere) ── */
+#dropHint{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(10,10,10,.72);border:3px dashed #4af;color:#eee;font:bold 16px system-ui;letter-spacing:.08em;pointer-events:none}
+body.dragging #dropHint{display:flex}
+
+/* ── dpad ── */
+#dpad-landscape{display:flex;justify-content:flex-end;flex-direction:column;height:100%;padding-bottom:42px}
+.dpad-row{display:flex;justify-content:center;margin-bottom:4px}
+.dpad-cell{width:48px;height:42px;display:flex;align-items:center;justify-content:center}
+.dpad-btn{width:38px;height:38px;border-radius:50%;background:#2a2a2a;border:1px solid #3e3e3e;color:#bbb;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.dpad-btn:active{background:#4af;color:#000}
+
+/* ── numpad ── */
+#numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:100%}
+.np-btn{min-width:42px;height:42px;border-radius:8px;background:#2a2a2a;border:1px solid #3e3e3e;color:#ddd;font:16px monospace;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.np-btn:active{background:#4af;color:#000}
+
+/* ── landscape ── */
+@media (orientation:landscape){
+  #app{flex-direction:row}
+  #dpad-portrait{display:none}
+  #stage{padding:0}
+  /* long titles must not widen the left panel: cap the name box and wrap to
+     2 lines (overflow stays in gameName.title for hover, set in startPlayer) */
+  #gameName{max-width:100px;white-space:normal;display:-webkit-box;
+            -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+}
+
+/* ── portrait (default) ── */
+@media (orientation:portrait){
+  #dpad-landscape{display:none}
+  #dpad-portrait{display:block}
+  /* controls in one row (dpad left / numpad right): the stacked column ate
+     ~75% of a square screen's height; one row roughly halves it.
+     space-between hugs the edges for the thumbs (320px still fits:
+     144+136=280 <= 320-2*14). */
+  #right{flex-direction:row;justify-content:space-between;align-items:center;gap:14px;
+         border-left:none;border-top:1px solid #2a2a2a;padding:8px 14px 42px}
+  #numpad{width:auto;grid-template-columns:repeat(3,42px)}
+  /* panel=stack (menu setting, or auto on tall portraits): the old garakei
+     column — dpad over full-width numpad, gap 0 (pre-fix height was exactly
+     dpad 138 + numpad 183 + padding 6+42 = 369 on 490px) */
+  [data-panel="stack"] #right{flex-direction:column;justify-content:center;
+         gap:0;padding:6px 8px 42px}
+  [data-panel="stack"] #numpad{width:100%;grid-template-columns:repeat(3,1fr)}
+}
+</style>
+<script>
+/* portrait panel placement must be decided before first paint (no flash of
+   the wrong layout). localStorage 'swf.panel' = auto | row | stack; auto =
+   portrait taller than iPhone SE (667px) stacks dpad over numpad (garakei
+   feel), otherwise dpad left / numpad right. The menu handler at the bottom
+   of this file reuses this resolver — keep the two in sync. */
+window.__resolvePanel=function(){
+  var m; try{ m=localStorage.getItem('swf.panel'); }catch(e){}
+  if(m!=='row'&&m!=='stack') m='auto';
+  if(m==='auto') m=(window.matchMedia&&window.matchMedia(
+      '(orientation:portrait) and (min-height:668px)').matches)?'stack':'row';
+  document.documentElement.dataset.panel=m;
+  return m;
+};
+window.__resolvePanel();
+</script>
+<div id="home">
+  <div class="hHead">
+    <div class="hTitle">FLASH BACK</div>
+    <div class="hSub">ADVANCE</div>
+  </div>
+  <div class="hView" id="hView">
+    <div class="hClip" id="hClip">
+      <div class="hGrid" id="hGrid"></div>
+    </div>
+  </div>
+  <div class="hDots" id="hDots"></div>
+  <div class="hAct">
+    <div class="hRow">
+      <button id="loadSwf" class="hBtn" type="button">SWFを読み込んで変換</button>
+      <button id="helpBtn" class="hBtn" type="button" aria-label="読み込みの説明">？</button>
+    </div>
+    <div class="hMsg" id="hMsg"></div>
+    <input type="file" id="swfFile" accept=".swf,application/x-shockwave-flash" hidden>
+  </div>
+</div>
+<div id="app">
+<div id="left">
+    <div id="topbar">
+        <button id="menuBtn" type="button" aria-label="メニュー">&#9776;</button>
+        <span id="gameName">FLASH BACK</span>
+    </div>
+    <div id="dpad-landscape">
+        <div class="dpad-row"><div class="dpad-cell"></div><div class="dpad-cell"><button class="dpad-btn" data-k="ArrowUp" data-dk="2">&#9650;</button></div><div class="dpad-cell"></div></div>
+        <div class="dpad-row"><div class="dpad-cell"><button class="dpad-btn" data-k="ArrowLeft" data-dk="4">&#9664;</button></div><div class="dpad-cell"><button class="dpad-btn" data-k="Enter" data-dk="5">&#9679;</button></div><div class="dpad-cell"><button class="dpad-btn" data-k="ArrowRight" data-dk="6">&#9654;</button></div></div>
+        <div class="dpad-row"><div class="dpad-cell"></div><div class="dpad-cell"><button class="dpad-btn" data-k="ArrowDown" data-dk="8">&#9660;</button></div><div class="dpad-cell"></div></div>
+    </div>
+</div>
+<div id="stage">
+    <div id="wrapper">
+        <canvas id="c"></canvas>
+    </div>
+</div>
+<div id="right">
+    <div id="dpad-portrait">
+        <div class="dpad-row"><div class="dpad-cell"></div><div class="dpad-cell"><button class="dpad-btn" data-k="ArrowUp" data-dk="2">&#9650;</button></div><div class="dpad-cell"></div></div>
+        <div class="dpad-row"><div class="dpad-cell"><button class="dpad-btn" data-k="ArrowLeft" data-dk="4">&#9664;</button></div><div class="dpad-cell"><button class="dpad-btn" data-k="Enter" data-dk="5">&#9679;</button></div><div class="dpad-cell"><button class="dpad-btn" data-k="ArrowRight" data-dk="6">&#9654;</button></div></div>
+        <div class="dpad-row"><div class="dpad-cell"></div><div class="dpad-cell"><button class="dpad-btn" data-k="ArrowDown" data-dk="8">&#9660;</button></div><div class="dpad-cell"></div></div>
+    </div>
+    <div id="numpad">
+        <button class="np-btn" data-k="1">1</button>
+        <button class="np-btn" data-k="2">2</button>
+        <button class="np-btn" data-k="3">3</button>
+        <button class="np-btn" data-k="4">4</button>
+        <button class="np-btn" data-k="5">5</button>
+        <button class="np-btn" data-k="6">6</button>
+        <button class="np-btn" data-k="7">7</button>
+        <button class="np-btn" data-k="8">8</button>
+        <button class="np-btn" data-k="9">9</button>
+        <button class="np-btn" data-k="*">*</button>
+        <button class="np-btn" data-k="0">0</button>
+        <button class="np-btn" data-k="#">#</button>
+    </div>
+</div>
+</div>
+<div id="menu">
+  <div id="menuBd"></div>
+  <div id="menuPanel">
+    <div class="mHead">メニュー <button id="menuClose" type="button" aria-label="閉じる">&#10005;</button></div>
+    <button id="mHome" class="mBtn" type="button">&#127968; ホーム</button>
+    <button id="mSound" class="mBtn" type="button">&#128266; サウンド: ON</button>
+    <button id="mDpad" class="mBtn" type="button">&#11015; 十字キー: 矢印</button>
+    <button id="mPanel" class="mBtn" type="button">&#127918; 操作パネル: 自動</button>
+    <button id="mZip" class="mBtn" type="button" hidden>⬇ 変換データをZIPで保存</button>
+    <div class="mLabel">ゲーム</div>
+    <div id="mGames"></div>
+  </div>
+</div>
+<div id="help" aria-hidden="true">
+  <div id="helpBd"></div>
+  <div id="helpPanel" role="dialog" aria-modal="true" aria-label="手持ちSWFの読み込み方">
+    <div class="mHead">手持ちSWFの読み込み方 <button id="helpClose" type="button" aria-label="閉じる">&#10005;</button></div>
+    <div class="hHelpBody">
+      <h4>URLで指定</h4>
+      <p>アドレスの <code>#</code> の後にファイル名を付けて開きます（例: <code>index.html#game.swf</code>）。このディレクトリに置いたSWFを取得して変換します。file:// では使えません。</p>
+      <h4>ボタンで選択</h4>
+      <p>「SWFを読み込んで変換」を押して、端末内のSWFファイルを選びます。</p>
+      <h4>ドラッグ＆ドロップ</h4>
+      <p>SWFファイルを画面のどこにでもドロップして読み込めます。</p>
+      <h4>変換について</h4>
+      <p>変換はブラウザ内で完結し、ファイルはアップロードされません。変換後はメニューからZIPで保存できます。</p>
+      <h4>サウンドの .bin について</h4>
+      <p>変換できないサウンド（HVTool MMF形式）は .bin のまま保存され、そのままでは鳴りません。assets/ゲーム名/sound_N.bin を同名の .mp3 または .wav に差し替えると再生されます（.mp3 が優先）。</p>
+      <h4>クレジット / ライセンス</h4>
+      <p>本プレイヤーは MIT License（© Gharacter Junktion、ルートの LICENSE 参照）。描画と AVM1 の挙動は Ruffle の挙動を参照して実装（Ruffle: MIT OR Apache-2.0, Copyright (c) 2018 Ruffle LLC）。ゲーム: 全作品 © Gharacter Junktion。音楽（gj21・sot）: 「作曲ホイホイ」（www5f.biglobe.ne.jp/~mcs/hoihoi.html）で作成。合成音声: HV-Script作成ツール（HVTool）で作成。</p>
+    </div>
+  </div>
+</div>
+<div id="dropHint">ここにSWFをドロップ</div>
+
+<script src="avm1.js"></script>
+<script src="player.js"></script>
+<script src="extract.js"></script>
+<script src="contents.js"></script>
+<script>
+function dispName(n){ return NAMES[n]||n; }
+// stopGame() can run before the rest of this script is evaluated (the home
+// grid IIFE dispatches a deep link synchronously when there is nothing to
+// fetch on file://), so the loop timing vars live here too — never in TDZ.
+let player, DATA, rafId=0, last=0, acc=0;
+const cv=document.getElementById('c'), wrapper=document.getElementById('wrapper');
+const home=document.getElementById('home');
+const menu=document.getElementById('menu');
+const gameName=document.getElementById('gameName');
+// held on-screen keys (see hold-to-repeat below). Declared here so stopGame(),
+// which can run before the input section is evaluated, never hits the TDZ.
+const repeats=new Map();   // pointerId -> {btn, code, timer}
+
+// ── home screen layout + paging ──
+// The grid is sized from the window, not from fixed pixels: the icon box is a
+// fraction of the shorter side, so the same rules give a tall grid in portrait
+// and a wide one in landscape. Exactly `rows` rows fit in one screen, so a page
+// boundary is `rows*rowH` px and paging is a translateY of whole pages — the
+// vertical equivalent of swiping left/right on a phone home screen.
+const hView=document.getElementById('hView');
+const hClip=document.getElementById('hClip');
+const hGrid=document.getElementById('hGrid');
+const hDots=document.getElementById('hDots');
+let hPageN=0, hPages=1, hDragged=false;
+
+function setPage(n){
+  n=Math.max(0,Math.min(hPages-1,n));
+  if(n!==hPageN){
+    hPageN=n;
+    hGrid.style.setProperty('--pageN',n);
+  }
+  renderDots();
+}
+function renderDots(){
+  if(hPages<=1){ hDots.textContent=''; hDots.style.visibility='hidden'; return; }
+  hDots.style.visibility='visible';
+  if(hDots.childElementCount!==hPages){
+    hDots.textContent='';
+    for(let i=0;i<hPages;i++){
+      const d=document.createElement('i');
+      d.addEventListener('click',(function(k){ return function(){ setPage(k); }; })(i));
+      hDots.appendChild(d);
+    }
+  }
+  for(let i=0;i<hDots.childElementCount;i++)
+    hDots.children[i].className=(i===hPageN?'on':'');
+}
+function layoutHome(){
+  const apps=hGrid.querySelectorAll('.app');
+  if(!apps.length) return;
+  const vw=hView.clientWidth, vh=hView.clientHeight;
+  if(vw<40||vh<40) return;
+  const cell=Math.max(44,Math.min(140,Math.round(Math.min(vw,vh)*0.17)));
+  const gap=Math.max(6,Math.round(cell*0.22));
+  const lblH=Math.max(13,Math.round(cell*0.30));
+  const lgap=Math.max(4,Math.round(cell*0.12));
+  const itemH=cell+lgap+lblH;
+  const cols=Math.max(2,Math.floor((vw+gap)/(cell+gap)));
+  const rows=Math.max(1,Math.floor((vh+gap)/(itemH+gap)));
+  const rowH=Math.floor(vh/rows);
+  const colW=(vw-(cols-1)*gap)/cols;
+  const icon=Math.max(24,Math.floor(Math.min(colW-2,rowH-lblH-lgap-2)));
+  hGrid.style.setProperty('--cols',cols);
+  hGrid.style.setProperty('--rows',rows);
+  hGrid.style.setProperty('--gap',gap+'px');
+  hGrid.style.setProperty('--rowH',rowH+'px');
+  hGrid.style.setProperty('--lblGap',lgap+'px');
+  hGrid.style.setProperty('--icon',icon+'px');
+  hClip.style.setProperty('--pageH',(rows*rowH)+'px');
+  hPages=Math.max(1,Math.ceil(apps.length/(cols*rows)));
+  setPage(Math.min(hPageN,hPages-1));
+}
+new ResizeObserver(function(){ layoutHome(); }).observe(hView);
+window.addEventListener('resize',layoutHome);
+
+// swipe / wheel / keys move whole pages
+(function(){
+  let on=false, id=0, y0=0, t0=0, cap=false;
+  hView.addEventListener('pointerdown',function(e){
+    if(hPages<=1) return;
+    on=true; id=e.pointerId; y0=e.clientY; t0=performance.now(); cap=false;
+  });
+  hView.addEventListener('pointermove',function(e){
+    if(!on||e.pointerId!==id||cap) return;
+    // only grab the pointer once it is clearly a swipe, so a plain tap still
+    // reaches the icon's click
+    if(Math.abs(e.clientY-y0)>8){
+      cap=true; hDragged=true;
+      try{ hView.setPointerCapture(e.pointerId); }catch(err){}
+    }
+  });
+  const end=function(e){
+    if(!on||(e&&e.pointerId!==id)) return;
+    on=false;
+    if(!cap) return;
+    const dy=e.clientY-y0, dt=Math.max(1,performance.now()-t0);
+    if(Math.abs(dy)>Math.min(70,hView.clientHeight*0.2)||Math.abs(dy)/dt>0.45)
+      setPage(hPageN+(dy<0?1:-1));
+    // a swipe that ends on an icon must not launch it (click fires right after
+    // pointerup, so hold the flag just long enough to swallow it)
+    setTimeout(function(){ hDragged=false; },80);
+  };
+  hView.addEventListener('pointerup',end);
+  hView.addEventListener('pointercancel',function(){ on=false; hDragged=false; });
+  let acc=0, lock=0;
+  hView.addEventListener('wheel',function(e){
+    if(hPages<=1) return;
+    e.preventDefault();
+    const now=performance.now();
+    if(now<lock) return;
+    if(Math.sign(e.deltaY)!==Math.sign(acc)) acc=0;
+    acc+=e.deltaY;
+    if(Math.abs(acc)>=50){ setPage(hPageN+(acc>0?1:-1)); acc=0; lock=now+320; }
+  },{passive:false});
+})();
+// a drag is a page change, not a tap on whatever icon it ended over
+hGrid.addEventListener('click',function(e){
+  if(!hDragged) return;
+  if(!(e.target&&e.target.closest&&e.target.closest('.app'))) return;
+  e.stopPropagation(); e.preventDefault();
+},true);
+
+window.addEventListener('keydown',function(e){
+  if(e.isComposing||home.style.display==='none') return;
+  if(e.key==='ArrowDown'||e.key==='PageDown'){ e.preventDefault(); setPage(hPageN+1); }
+  else if(e.key==='ArrowUp'||e.key==='PageUp'){ e.preventDefault(); setPage(hPageN-1); }
+  else if(e.key==='Home'){ setPage(0); }
+  else if(e.key==='End'){ setPage(hPages-1); }
+});
+
+// sound setting: ON unless explicitly turned off (persisted)
+let soundOn=(function(){ try{ return localStorage.getItem('swf.sound')!=='0'; }catch(e){ return true; } })();
+
+// deep links (?f= / #hash) skip the home screen — used by tools and reloads
+const QF=new URLSearchParams(location.search).get('f');
+const QH=decodeURIComponent(location.hash.slice(1));
+if(QF||QH) home.style.display='none';
+
+function palFor(n){
+  if(PAL[n]) return PAL[n];
+  let h=0; for(let i=0;i<n.length;i++) h=(h*131+n.charCodeAt(i))>>>0;
+  return ['hsl('+(h%360)+',68%,58%)','hsl('+((h>>>7)%360)+',62%,40%)'];
+}
+
+// icon = capture image (thumbs/<game>.png); falls back to a gradient letter tile
+function makeIco(cls,n){
+  const c=palFor(n);
+  const box=document.createElement('span');
+  box.className=cls;
+  box.style.background='linear-gradient(135deg,'+c[0]+','+c[1]+')';
+  const fb=document.createElement('span');
+  fb.className='fb';
+  fb.textContent=dispName(n)[0].toUpperCase();
+  box.appendChild(fb);
+  const img=document.createElement('img');
+  img.src='thumbs/'+n+'.png';
+  img.alt='';
+  img.onerror=function(){ img.remove(); };
+  box.appendChild(img);
+  return box;
+}
+
+// ── home grid + menu game list ──
+(async function(){
+  const items=[];
+  // file:// cannot fetch() at all (Chrome blocks the scheme): build the grid
+  // straight from SWFS so the local copy still lists the games.
+  const local=location.protocol==='file:';
+  for(const n of SWFS){
+    if(local){ items.push({n}); continue; }
+    try{
+      const r=await fetch('src/'+n+'.json',{cache:'no-store'});
+      if(r.ok){ const d=await r.json(); items.push({n,fps:d.fps,dims:d.dims}); }
+      else if(!items.length) break;   // first json missing = player-set deploy
+    }catch(e){ if(!items.length) break; }
+  }
+  const grid=document.getElementById('hGrid');
+  const mg=document.getElementById('mGames');
+  for(const m of items){
+    const app=document.createElement('button');
+    app.type='button'; app.className='app'; app.dataset.g=m.n;
+    app.appendChild(makeIco('ico',m.n));
+    const lb=document.createElement('span');
+    lb.className='lbl'; lb.textContent=dispName(m.n);
+    app.appendChild(lb);
+    app.addEventListener('click',function(){ enterPlay(m.n); });
+    grid.appendChild(app);
+
+    const row=document.createElement('button');
+    row.type='button'; row.className='mGame'; row.dataset.g=m.n;
+    row.appendChild(makeIco('mico',m.n));
+    const nm=document.createElement('span'); nm.className='mnm'; nm.textContent=dispName(m.n); row.appendChild(nm);
+    const dm=document.createElement('span'); dm.className='mdim';
+    dm.textContent=m.dims?(m.dims[0]+'×'+m.dims[1]):''; row.appendChild(dm);
+    row.addEventListener('click',function(){ closeMenu(); enterPlay(m.n); });
+    mg.appendChild(row);
+  }
+  const want=(QF?QF.replace(/\.json$/,''):QH);
+  // deep links must work for any json on disk, not just the ones in SWFS —
+  // tools and saved URLs point at games that are not on the home grid
+  // (drop141_d stays as a fixture after drop replaced it). A missing json
+  // just falls back to the home screen via boot()'s catch.
+  // `.swf` suffix = fetch the SWF from this directory, convert, play
+  // (index.html#game.swf — the player-set deployment flow).
+  if(!want) showHome();
+  else if(/\.swf$/i.test(want)) bootSwf(want);
+  else enterPlay(want);
+})();
+
+function enterPlay(name){ home.style.display='none'; boot(name); }
+function showHome(){ closeMenu(); home.style.display='flex'; layoutHome(); }
+
+// ── canvas fit: full-window backing; stage contain-fit + centered (offX/offY) ──
+// Canvas covers the whole wrapper so content placed outside DATA.dims remains
+// visible in the letterbox (feature-phone SWFs rely on that). The stage itself
+// scales like CSS contain and sits in the window center, not the top-left.
+function fitCanvas(render){
+  if(!DATA||!DATA.dims||!player) return;
+  const r=wrapper.getBoundingClientRect();
+  if(r.width<2||r.height<2) return;
+  const dpr=window.devicePixelRatio||1;
+  const bw=Math.max(1,Math.round(r.width*dpr));
+  const bh=Math.max(1,Math.round(r.height*dpr));
+  if(cv.width!==bw) cv.width=bw;
+  if(cv.height!==bh) cv.height=bh;
+  cv.style.width=r.width+'px';
+  cv.style.height=r.height+'px';
+  const s=Math.min(r.width/DATA.dims[0], r.height/DATA.dims[1]);
+  player.scale=s*dpr;
+  player.offX=Math.round((bw-DATA.dims[0]*s*dpr)/2);
+  player.offY=Math.round((bh-DATA.dims[1]*s*dpr)/2);
+  if(render!==false) player.render();
+}
+new ResizeObserver(function(){ fitCanvas(); }).observe(wrapper);
+let dprMq=null;
+function armDpr(){
+  if(dprMq) dprMq.removeEventListener('change',onDpr);
+  dprMq=matchMedia('(resolution: '+window.devicePixelRatio+'dppx)');
+  dprMq.addEventListener('change',onDpr);
+}
+function onDpr(){ fitCanvas(); armDpr(); }
+armDpr();
+
+function stopGame(){
+  stopAllRepeats();
+  if(player){
+    player.root.playing=false;
+    // Each Player owns its AudioContext: replacing the Player leaves the old
+    // context sounding, so the new game screen keeps playing the old game's
+    // BGM (gj21 -> metro etc). Stop and close it, and drop the old RAF chain
+    // so only one loop drives the current player.
+    if(player.stopAllSounds) player.stopAllSounds();
+    if(player.audioCtx){ try{ player.audioCtx.close(); }catch(e){} player.audioCtx=null; }
+  }
+  if(rafId){ cancelAnimationFrame(rafId); rafId=0; }
+  last=0; acc=0;
+}
+
+function goHome(){
+  stopGame();
+  player=null; window.player=null; DATA=null;
+  try{ history.replaceState(null,'',location.pathname); }catch(e){}
+  showHome();
+}
+
+// Shared tail of every play path: attach DATA to the canvas and start the loop.
+// assetUrls maps data.bitmaps/sounds `file` names to in-memory blob URLs and is
+// null for the shipped JSON (those come from assets/<game>/ on the server).
+// hashName overrides the deep-link hash (URL-loaded SWFs keep `#name.swf` so a
+// reload re-fetches and re-converts).
+function startPlayer(name, data, assetUrls, hashName){
+  home.style.display='none';
+  DATA=data;
+  document.title=dispName(name)+' - FLASH BACK';
+  gameName.textContent=dispName(name);
+  gameName.title=dispName(name);
+  location.hash=encodeURIComponent(hashName||name);
+  player=new Player(DATA,cv,assetUrls);
+  window.player=player;
+  // sound toggle: while OFF, StartSound is dropped (mute) — the single-channel
+  // StartSound policy in player.js is untouched.
+  if(player.playSound){
+    const orig=player.playSound.bind(player);
+    player.playSound=function(){ if(!soundOn) return null; return orig.apply(null,arguments); };
+  }
+  fitCanvas(false);
+  // Await sound decode before first step: StartSound on the opening frames
+  // used to race loadSounds and get dropped (BGM/SFX late or missing).
+  const ready=DATA.bitmaps
+    ? player.loadBitmaps('assets/'+name).then(function(){
+        if(DATA.sounds) return player.loadSounds('assets/'+name);
+      })
+    : (DATA.sounds
+        ? player.loadSounds('assets/'+name)
+        : Promise.resolve());
+  ready.then(function(){
+    resumeAudio();
+    player.step(); player.render();
+    rafId=requestAnimationFrame(loop);
+  }).catch(function(){
+    resumeAudio();
+    player.step(); player.render();
+    rafId=requestAnimationFrame(loop);
+  });
+}
+
+function boot(name){
+  stopGame();
+  home.style.display='none';
+  if(location.protocol==='file:'){
+    showHome();
+    setHMsg('ローカル環境では内蔵ゲームを再生できません。「SWFを読み込んで変換」でSWFをお試しください');
+    return;
+  }
+  fetch('src/'+name+'.json',{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(d){ startPlayer(name,d,null); })
+    .catch(function(e){ console.error(e); showHome(); setHMsg('ゲームデータが見つかりません: src/'+name+'.json'); });
+}
+
+// URL-driven SWF load (index.html#game.swf): fetch from this directory, convert
+// in-browser, play. Works on any static host; not on file:// (fetch blocked).
+function bootSwf(url){
+  stopGame();
+  home.style.display='none';
+  setHMsg('取得中… '+url);
+  fetch(url).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.arrayBuffer(); })
+    .then(function(buf){ return convertAndPlay(url.replace(/\.swf$/i,''), buf, url); })
+    .catch(function(e){
+      console.error(e);
+      showHome();
+      setHMsg(location.protocol==='file:'
+        ? 'ローカル（file://）ではURLからSWFを読み込めません。「SWFを読み込んで変換」をお使いください'
+        : 'SWFが見つかりません: '+url);
+    });
+}
+
+// ── SWF -> JSON conversion (in-browser extract.js) ──
+// Converted data stays in memory: the JSON for playback/zip and the decoded
+// bitmaps/sounds as bytes. Sounds are kept raw (the zip matches what the
+// Python tool writes) and playback uses assets/<name>/sound_N.mp3 (most games
+// incl. metro) or .wav (munou/gj21) when the server has one — HVTool MMF
+// cannot be decoded in the browser.
+let CONV=null;   // {name, data, assets, urls, stats}
+
+function setHMsg(t){ const el=document.getElementById('hMsg'); if(el) el.textContent=t||''; }
+function mimeOf(fn){ return /\.png$/i.test(fn)?'image/png':'application/octet-stream'; }
+
+function revokeConv(){
+  if(!CONV) return;
+  for(const k in CONV.urls) URL.revokeObjectURL(CONV.urls[k]);
+}
+
+async function loadSwfFile(file){
+  const buf=await file.arrayBuffer();
+  return convertAndPlay(file.name.replace(/\.swf$/i,''), buf);
+}
+
+async function convertAndPlay(name, buf, hashName){
+  stopGame();
+  try{
+    setHMsg('変換中… '+name);
+    const out=await SWFExtract.extract(buf);
+    const urls={};
+    for(const [fn,bytes] of out.assets) urls[fn]=URL.createObjectURL(new Blob([bytes],{type:mimeOf(fn)}));
+    revokeConv();
+    CONV={name:name, data:out.data, assets:out.assets, urls:urls, stats:out.stats};
+    document.getElementById('mZip').hidden=false;
+    setHMsg('');
+    startPlayer(name, out.data, urls, hashName);
+  }catch(e){
+    console.error(e);
+    setHMsg('変換失敗: '+(e&&e.message||e));
+    showHome();
+  }
+}
+
+async function downloadZip(){
+  if(!CONV) return;
+  const entries=[{name:CONV.name+'.json', bytes:new TextEncoder().encode(JSON.stringify(CONV.data))}];
+  for(const [fn,bytes] of CONV.assets) entries.push({name:'assets/'+CONV.name+'/'+fn, bytes:bytes});
+  const zip=await SWFExtract.buildZip(entries);
+  const url=URL.createObjectURL(new Blob([zip],{type:'application/zip'}));
+  const a=document.createElement('a');
+  a.href=url; a.download=CONV.name+'.zip';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+}
+
+document.getElementById('loadSwf').addEventListener('click',function(){
+  document.getElementById('swfFile').click();
+});
+document.getElementById('swfFile').addEventListener('change',function(){
+  const f=this.files&&this.files[0];
+  this.value='';
+  if(f) loadSwfFile(f);
+});
+// ── drag & drop: a SWF dropped anywhere on the page opens it ──
+// dragenter/dragleave are counted because leaving the window fires one
+// dragleave per child element crossed; the overlay only shows while depth>0.
+(function(){
+  let depth=0;
+  const hasFiles=function(e){
+    return !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types||[], 'Files')>=0);
+  };
+  const sync=function(){ document.body.classList.toggle('dragging', depth>0); };
+  window.addEventListener('dragenter',function(e){
+    if(!hasFiles(e)) return;
+    e.preventDefault(); depth++; sync();
+  });
+  window.addEventListener('dragover',function(e){
+    if(hasFiles(e)) e.preventDefault();   // must preventDefault or no drop fires
+  });
+  window.addEventListener('dragleave',function(e){
+    if(!hasFiles(e)) return;
+    depth=Math.max(0,depth-1); sync();
+  });
+  window.addEventListener('dragend',function(){ depth=0; sync(); });
+  window.addEventListener('drop',function(e){
+    e.preventDefault();
+    depth=0; sync();
+    const files=e.dataTransfer&&e.dataTransfer.files;
+    if(!files||!files.length) return;
+    let f=null;
+    for(let i=0;i<files.length;i++){ if(/\.swf$/i.test(files[i].name)){ f=files[i]; break; } }
+    if(!f){ setHMsg('SWFファイルをドロップしてください'); return; }
+    loadSwfFile(f).catch(function(err){
+      console.error(err);
+      setHMsg('読み込み失敗: '+(err&&err.message||err));
+    });
+  });
+})();
+document.getElementById('mZip').addEventListener('click',function(){
+  closeMenu();
+  downloadZip().catch(function(e){ console.error(e); setHMsg('ZIP作成失敗: '+(e&&e.message||e)); });
+});
+
+// ── audio resume ──
+const resumeAudio=function(){
+  if(!soundOn) return;
+  if(player&&player.audioCtx&&player.audioCtx.state==='suspended') player.audioCtx.resume().catch(function(){});
+};
+cv.addEventListener('pointerdown',resumeAudio);
+document.querySelectorAll('[data-k]').forEach(function(el){ el.addEventListener('pointerdown',resumeAudio,{passive:true}); });
+
+// ── menu ──
+function openMenu(){ menu.classList.add('open'); syncSoundBtn(); }
+function closeMenu(){ menu.classList.remove('open'); }
+function setSound(on){
+  soundOn=on;
+  try{ localStorage.setItem('swf.sound', on?'1':'0'); }catch(e){}
+  if(player && !on && player.stopAllSounds) player.stopAllSounds();
+  syncSoundBtn();
+}
+function syncSoundBtn(){
+  document.getElementById('mSound').textContent=soundOn?'\uD83D\uDD0A サウンド: ON':'\uD83D\uDD07 サウンド: OFF';
+}
+document.getElementById('menuBtn').addEventListener('click',openMenu);
+document.getElementById('menuClose').addEventListener('click',closeMenu);
+document.getElementById('menuBd').addEventListener('click',closeMenu);
+document.getElementById('mHome').addEventListener('click',function(){ closeMenu(); goHome(); });
+document.getElementById('mSound').addEventListener('click',function(){ setSound(!soundOn); });
+// ── on-screen d-pad key assignment ──
+// default fires arrow/Enter codes (KEYMAP); the menu can switch back to the
+// old numpad-style digits (2,4,5,6,8) per memo "十字キーのキー割り当て".
+function dpadMode(){ try{ return localStorage.getItem('swf.dpad')==='digits'?'digits':'arrows'; }catch(e){ return 'arrows'; } }
+function syncDpadBtn(){
+  document.getElementById('mDpad').textContent = dpadMode()==='digits'
+    ? '\u2B07 \u5341\u5B57\u30AD\u30FC: \u30C6\u30F3\u30AD\u30FC (2,4,5,6,8)'
+    : '\u2B07 \u5341\u5B57\u30AD\u30FC: \u77E2\u5370 (\u2191,\u2190,Enter,\u2192,\u2193)';
+}
+document.getElementById('mDpad').addEventListener('click',function(){
+  try{ localStorage.setItem('swf.dpad', dpadMode()==='digits'?'arrows':'digits'); }catch(e){}
+  syncDpadBtn();
+});
+// ── portrait panel placement (dpad+numpad row vs stack) ──
+// resolution lives in the early <head> script (window.__resolvePanel) so the
+// first paint already has the right layout; this block persists the menu
+// choice and re-resolves on resize (auto tracks the viewport, e.g. rotation)
+function panelMode(){ try{ var m=localStorage.getItem('swf.panel'); return (m==='row'||m==='stack')?m:'auto'; }catch(e){ return 'auto'; } }
+function syncPanelBtn(){
+  var m=panelMode();
+  document.getElementById('mPanel').textContent =
+    m==='row'  ? '\uD83C\uDFAE 操作パネル: 横並び' :
+    m==='stack'? '\uD83C\uDFAE 操作パネル: 縦積み' :
+                 '\uD83C\uDFAE 操作パネル: 自動';
+}
+document.getElementById('mPanel').addEventListener('click',function(){
+  var order=['auto','row','stack'];
+  var next=order[(order.indexOf(panelMode())+1)%3];
+  try{ localStorage.setItem('swf.panel', next); }catch(e){}
+  window.__resolvePanel();
+  syncPanelBtn();
+});
+window.addEventListener('resize',function(){ window.__resolvePanel(); });
+window.addEventListener('keydown',function(e){ if(e.key==='Escape'){ closeMenu(); closeHelp(); } });
+syncSoundBtn();
+syncDpadBtn();
+syncPanelBtn();
+
+// ── help modal (手持ちSWFの読み込み方) ──
+function openHelp(){ const h=document.getElementById('help'); h.classList.add('open'); h.setAttribute('aria-hidden','false'); }
+function closeHelp(){ const h=document.getElementById('help'); h.classList.remove('open'); h.setAttribute('aria-hidden','true'); }
+document.getElementById('helpBtn').addEventListener('click',openHelp);
+document.getElementById('helpClose').addEventListener('click',closeHelp);
+document.getElementById('helpBd').addEventListener('click',closeHelp);
+
+// ── input: fire key to player ──
+const KEYMAP={ArrowLeft:1,ArrowRight:2,Enter:13,ArrowUp:14,ArrowDown:15};
+function fireKey(code){
+  if(!player) return false;
+  player.pendingKey=code;
+  const consumed=dispatchKey(player.root, code);
+  // keyPress conds may issue gotos; drain their frame scripts before the next
+  // paint (same-tick goto semantics, see Player._flushGotos).
+  if(player._flushGotos) player._flushGotos();
+  return consumed;
+}
+function dispatchKey(clip, code){
+  if(clip.props&&clip.props._visible===0) return false;
+  let consumed=false;
+  for(const d in clip.children){
+    const c=clip.children[d];
+    if(!c) continue; if(c.props&&c.props._visible===0) continue;
+    if(c.def&&c.def.conds){
+      for(const cond of c.def.conds){
+        if(cond.keyPress&&cond.keyPress===code){
+          consumed=true;
+          const vm=new AVM1(player,clip);
+          vm.target=clip;
+          vm.run(cond.actions);
+        }
+      }
+    }
+    if(c instanceof Clip && dispatchKey(c, code)) consumed=true;
+  }
+  return consumed;
+}
+
+// ── hold-to-repeat for the on-screen keys ──
+// The SWFs were written against a keyboard, where holding a key auto-repeats
+// it. A tap-only pointerdown produced exactly one event, so holding a d-pad
+// button did nothing after the first press. Repeat the way the keyboard does:
+// fire at once, pause, then a steady stream of the same code. The pause and
+// the stream interval are sampled from this machine's real key auto-repeat
+// (a held key's repeat keydowns) so the on-screen feel matches the keyboard;
+// until a key has been held once we fall back to the usual OS defaults.
+const KEY_REPEAT_DELAY=500, KEY_REPEAT_RATE=40;
+let rpDelay=KEY_REPEAT_DELAY, rpRate=KEY_REPEAT_RATE, rpT0=0, rpLast=0;
+window.addEventListener('keydown',function(e){
+  const now=performance.now();
+  if(!e.repeat){ rpT0=now; rpLast=0; return; }
+  // first repeat measures the hold delay, the rest measure the stream rate
+  if(rpT0){ const d=now-rpT0; if(d>=150&&d<=1200) rpDelay=d; rpT0=0; }
+  if(rpLast){ const dt=now-rpLast; if(dt>=15&&dt<=250) rpRate=dt; }
+  rpLast=now;
+},true);
+
+function stopRepeat(pid){
+  const r=repeats.get(pid); if(!r) return;
+  clearTimeout(r.timer); repeats.delete(pid);
+  try{ r.btn.releasePointerCapture(pid); }catch(e){}
+}
+function stopAllRepeats(){ for(const pid of Array.from(repeats.keys())) stopRepeat(pid); }
+function startRepeat(pid,btn,code){
+  if(repeats.has(pid)) return;
+  const r={btn:btn,code:code,timer:0};
+  repeats.set(pid,r);
+  const tick=function(){ fireKey(r.code); r.timer=setTimeout(tick,rpRate); };
+  r.timer=setTimeout(tick,rpDelay);
+}
+document.querySelectorAll('[data-k]').forEach(function(btn){
+  const handler=function(e){
+    e.preventDefault();
+    // capture so the matching pointerup still reaches us after the finger
+    // slides off the button - otherwise the repeat would never stop
+    try{ btn.setPointerCapture(e.pointerId); }catch(err){}
+    // arrows mode (default): d-pad fires Arrow*/Enter via KEYMAP; digits mode
+    // keeps the legacy 2,4,5,6,8 assignment (data-dk). numpad has no data-dk.
+    const key=(dpadMode()==='digits'&&btn.dataset.dk)?btn.dataset.dk:btn.dataset.k;
+    const code=KEYMAP[key]!==undefined?KEYMAP[key]:key.charCodeAt(0);
+    fireKey(code);
+    startRepeat(e.pointerId,btn,code);
+  };
+  btn.addEventListener('pointerdown',handler,{passive:false});
+  // a touch long-press raises the browser context menu instead of repeating
+  btn.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+});
+window.addEventListener('pointerup',function(e){ stopRepeat(e.pointerId); });
+window.addEventListener('pointercancel',function(e){ stopRepeat(e.pointerId); });
+window.addEventListener('blur',stopAllRepeats);
+document.addEventListener('visibilitychange',function(){ if(document.hidden) stopAllRepeats(); });
+
+window.addEventListener('keydown',function(e){
+  if(e.isComposing||composing) return;
+  if(!player) return;
+  let m=KEYMAP[e.key]!==undefined?KEYMAP[e.key]:(e.key.length===1?e.key.charCodeAt(0):undefined);
+  if(e.key==='Backspace') m=8;
+  if(m===undefined) return;
+  const consumed=fireKey(m);
+  e.preventDefault();
+  const f=player._focus;
+  if(consumed||!(f&&f.def&&!f.def.readonly)) return;
+  const printable=e.key.length===1&&e.key.charCodeAt(0)>=32&&!e.ctrlKey&&!e.metaKey&&!e.altKey;
+  if(!printable&&e.key!=='Backspace'&&e.key!=='Enter') return;
+  if(document.activeElement!==ime) syncIME();
+  const s=ime.selectionStart, en=ime.selectionEnd;
+  if(printable){
+    ime.value=ime.value.slice(0,s)+e.key+ime.value.slice(en);
+    const p=s+e.key.length; ime.setSelectionRange(p,p);
+    pushIME();
+  }else if(e.key==='Backspace'){
+    if(s!==en){ ime.value=ime.value.slice(0,s)+ime.value.slice(en); ime.setSelectionRange(s,s); }
+    else if(s>0){ ime.value=ime.value.slice(0,s-1)+ime.value.slice(s); ime.setSelectionRange(s-1,s-1); }
+    pushIME();
+  }else if(e.key==='Enter'&&f.def.multiline){
+    ime.value=ime.value.slice(0,s)+'\n'+ime.value.slice(en);
+    const p=s+1; ime.setSelectionRange(p,p);
+    pushIME();
+  }
+});
+
+const stageXY=function(e){
+  const r=cv.getBoundingClientRect();
+  const dpr=window.devicePixelRatio||1;
+  // player.offX/offY and player.scale are canvas device-px; client is CSS px
+  return{x:((e.clientX-r.left)*dpr-player.offX)/player.scale,
+         y:((e.clientY-r.top)*dpr-player.offY)/player.scale};
+};
+cv.addEventListener('pointermove',function(e){
+  if(!player||!DATA) return;
+  const p=stageXY(e); player.pointerMove(p.x,p.y);
+});
+cv.addEventListener('pointerdown',function(e){
+  resumeAudio();
+  if(!player||!DATA) return;
+  const p=stageXY(e);
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  player.pointerDown(p.x,p.y);
+});
+window.addEventListener('pointerup',function(e){
+  if(!player||!DATA) return;
+  const p=stageXY(e); player.pointerUp(p.x,p.y);
+});
+window.addEventListener('pointercancel',function(){ if(player) player.pointerUp(-9999,-9999); });
+
+// ── game loop ──
+function loop(t){
+  if(!player||!DATA){ rafId=0; return; }
+  rafId=requestAnimationFrame(loop);
+  if(!last){ last=t; return; }
+  const spf=1000/(DATA.fps||8);
+  const dt=t-last; last=t;
+  // RAF pauses while backgrounded/throttled. Adding the multi-second gap to
+  // acc would drain it at steps<4 per frame for a long catch-up burst
+  // (timeline fast-forwards on tab re-focus). Discard gaps beyond a few
+  // frames; keep normal sub-frame accumulation for smooth playback.
+  if(dt>spf*4) acc=0;
+  else acc+=dt;
+  let steps=0;
+  while(acc>=spf&&steps<4){ acc-=spf; steps++;
+    try{ player.step(); }catch(e){ console.error(e); }
+  }
+  if(steps) player.render();
+}
+// Re-anchor timing when the tab becomes visible again so the first
+// post-hide frame does not treat the hidden period as one huge dt.
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden){ last=0; acc=0; }
+});
+
+// ── IME for EditText input ──
+const ime=document.createElement('textarea');
+ime.setAttribute('autocomplete','off'); ime.setAttribute('autocorrect','off');
+ime.setAttribute('autocapitalize','off'); ime.setAttribute('spellcheck','false');
+ime.style.cssText='position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none';
+document.body.appendChild(ime);
+
+let composing=false;
+function syncIME(){
+  if(!player) return;
+  const f=player._focus;
+  if(f&&f.def&&!f.def.readonly){
+    if(document.activeElement!==ime){
+      let text;
+      if(f.def.var) text=toStr(f.parent.getVar(f.def.var));
+      else text=(f._text!==undefined)?f._text:(f.def.text||'');
+      ime.value=text.replace(/\r/g,'\n');
+      ime.focus();
+      ime.setSelectionRange(ime.value.length,ime.value.length);
+    }
+  }else if(document.activeElement===ime){ ime.blur(); }
+}
+function pushIME(){
+  if(!player) return;
+  const f=player._focus;
+  if(!f||!f.def||f.def.readonly) return;
+  let text=ime.value.replace(/\n/g,'\r');
+  if(f.def.maxlen) text=text.slice(0,f.def.maxlen);
+  if(f.def.var) f.parent.setVar(f.def.var,text);
+  else f._text=text;
+  player.render();
+}
+ime.addEventListener('compositionstart',function(){ composing=true; });
+ime.addEventListener('compositionupdate',function(){ pushIME(); });
+ime.addEventListener('compositionend',function(){ composing=false; pushIME(); });
+ime.addEventListener('input',function(){ if(!composing) pushIME(); });
+
+cv.addEventListener('pointerdown',function(){ resumeAudio(); syncIME(); });
+setInterval(syncIME,200);
+
+setInterval(function(){ if(player&&player._focus) player.render(); },400);
+</script>
