@@ -236,7 +236,7 @@ window.__resolvePanel();
       <h4>サウンドの .bin について</h4>
       <p>変換できないサウンド（HVTool MMF形式）は .bin のまま保存され、そのままでは鳴りません。assets/ゲーム名/sound_N.bin を同名の .mp3 または .wav に差し替えると再生されます（.mp3 が優先）。</p>
       <h4>クレジット / ライセンス</h4>
-      <p>本プレイヤーは MIT License（© Gharacter Junktion、ルートの LICENSE 参照）。描画と AVM1 の挙動は Ruffle の挙動を参照して実装（Ruffle: MIT OR Apache-2.0, Copyright (c) 2018 Ruffle LLC）。ゲーム: 全作品 © Gharacter Junktion。音楽（gj21・sot）: 「作曲ホイホイ」（www5f.biglobe.ne.jp/~mcs/hoihoi.html）で作成。合成音声: HV-Script作成ツール（HVTool）で作成。</p>
+      <p>本プレイヤーは MIT License（© Gharacter Junktion、ルートの LICENSE 参照）。描画と AVM1 の挙動は Ruffle の挙動を参照して実装（Ruffle: MIT OR Apache-2.0, Copyright (c) 2018 Ruffle LLC）。ゲーム・キャラクター: 全作品 © Gharacter Junktion／無許諾（再配布・二次利用不可）。音楽（gj21・sot）: 「作曲ホイホイ」（www5f.biglobe.ne.jp/~mcs/hoihoi.html）で作成。合成音声: HV-Script作成ツール（HVTool）で作成。</p>
     </div>
   </div>
 </div>
@@ -404,45 +404,44 @@ function makeIco(cls,n){
   const img=document.createElement('img');
   img.src='thumbs/'+n+'.png';
   img.alt='';
+  img.loading='lazy';
   img.onerror=function(){ img.remove(); };
   box.appendChild(img);
   return box;
 }
 
 // ── home grid + menu game list ──
+// The grid is painted immediately from SWFS — never wait on the json fetches
+// (8.6 MB total; the old sequential no-store loop blanked the first screen
+// for seconds on a real network). Metadata is filled in afterwards in
+// parallel: dims for the menu rows, fps kept in META for future UI.
+// Entries whose json is missing are dropped when that fetch settles — the
+// end state matches the old sequential loop (a player-set deploy with no
+// jsons lists nothing).
+const META={};   // swf -> src json ({fps,dims,...}) once loaded
 (async function(){
-  const items=[];
-  // file:// cannot fetch() at all (Chrome blocks the scheme): build the grid
-  // straight from SWFS so the local copy still lists the games.
-  const local=location.protocol==='file:';
-  for(const n of SWFS){
-    if(local){ items.push({n}); continue; }
-    try{
-      const r=await fetch('src/'+n+'.json',{cache:'no-store'});
-      if(r.ok){ const d=await r.json(); items.push({n,fps:d.fps,dims:d.dims}); }
-      else if(!items.length) break;   // first json missing = player-set deploy
-    }catch(e){ if(!items.length) break; }
-  }
   const grid=document.getElementById('hGrid');
   const mg=document.getElementById('mGames');
-  for(const m of items){
+  const pend=[];   // {n, app, row, dm}
+  for(const n of SWFS){
     const app=document.createElement('button');
-    app.type='button'; app.className='app'; app.dataset.g=m.n;
-    app.appendChild(makeIco('ico',m.n));
+    app.type='button'; app.className='app'; app.dataset.g=n;
+    app.appendChild(makeIco('ico',n));
     const lb=document.createElement('span');
-    lb.className='lbl'; lb.textContent=dispName(m.n);
+    lb.className='lbl'; lb.textContent=dispName(n);
     app.appendChild(lb);
-    app.addEventListener('click',function(){ enterPlay(m.n); });
+    app.addEventListener('click',function(){ enterPlay(n); });
     grid.appendChild(app);
 
     const row=document.createElement('button');
-    row.type='button'; row.className='mGame'; row.dataset.g=m.n;
-    row.appendChild(makeIco('mico',m.n));
-    const nm=document.createElement('span'); nm.className='mnm'; nm.textContent=dispName(m.n); row.appendChild(nm);
+    row.type='button'; row.className='mGame'; row.dataset.g=n;
+    row.appendChild(makeIco('mico',n));
+    const nm=document.createElement('span'); nm.className='mnm'; nm.textContent=dispName(n); row.appendChild(nm);
     const dm=document.createElement('span'); dm.className='mdim';
-    dm.textContent=m.dims?(m.dims[0]+'×'+m.dims[1]):''; row.appendChild(dm);
-    row.addEventListener('click',function(){ closeMenu(); enterPlay(m.n); });
+    row.appendChild(dm);
+    row.addEventListener('click',function(){ closeMenu(); enterPlay(n); });
     mg.appendChild(row);
+    pend.push({n:n,app:app,row:row,dm:dm});
   }
   const want=(QF?QF.replace(/\.json$/,''):QH);
   // deep links must work for any json on disk, not just the ones in SWFS —
@@ -451,9 +450,23 @@ function makeIco(cls,n){
   // just falls back to the home screen via boot()'s catch.
   // `.swf` suffix = fetch the SWF from this directory, convert, play
   // (index.html#game.swf — the player-set deployment flow).
+  // Same synchronous block as the grid build → one paint, no flash.
   if(!want) showHome();
   else if(/\.swf$/i.test(want)) bootSwf(want);
   else enterPlay(want);
+
+  if(location.protocol==='file:') return;   // file:// cannot fetch at all
+  let removed=false;
+  await Promise.all(pend.map(async function(e){
+    try{
+      const r=await fetch('src/'+e.n+'.json',{cache:'no-cache'});   // ETag revalidate on repeat visits
+      if(!r.ok){ e.app.remove(); e.row.remove(); removed=true; return; }
+      const d=await r.json();
+      META[e.n]=d;   // fps + dims kept for future UI
+      if(d.dims) e.dm.textContent=d.dims[0]+'×'+d.dims[1];
+    }catch(err){ e.app.remove(); e.row.remove(); removed=true; }
+  }));
+  if(removed && home.style.display!=='none') layoutHome();
 })();
 
 function enterPlay(name){ home.style.display='none'; boot(name); }
@@ -561,7 +574,7 @@ function boot(name){
     setHMsg('ローカル環境では内蔵ゲームを再生できません。「SWFを読み込んで変換」でSWFをお試しください');
     return;
   }
-  fetch('src/'+name+'.json',{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+  fetch('src/'+name+'.json',{cache:'no-cache'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
     .then(function(d){ startPlayer(name,d,null); })
     .catch(function(e){ console.error(e); showHome(); setHMsg('ゲームデータが見つかりません: src/'+name+'.json'); });
 }

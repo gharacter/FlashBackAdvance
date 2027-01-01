@@ -1,4 +1,23 @@
+Scope
+-----
+This MIT License applies to the player source code:
+index.html, player.js, avm1.js, extract.js (and the build tools
+under build/, where present in the repository).
+
+Game content is NOT covered by this license. Game data (src/*.json),
+artwork and audio (assets/), thumbnails (thumbs/), game titles, and
+character designs are (c) Gharacter Junktion. All rights reserved.
+（ゲーム・キャラクター等のコンテンツは著作権保持・無許諾です）
+
+Third-party notices:
+  - Music in games gj21 and sot: composed by "作曲ホイホイ"
+    (https://www5f.biglobe.ne.jp/~mcs/hoihoi.html)
+  - Synthetic speech: created with the HV-Script creation tool (HVTool)
+  - Rendering and AVM1 behavior reference Ruffle
+    (MIT OR Apache-2.0, (c) 2018 Ruffle LLC). Ruffle is not bundled.
+
 MIT License
+===========
 
 Copyright (c) Gharacter Junktion
 

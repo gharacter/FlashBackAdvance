@@ -1,4 +1,6 @@
 // SWF Player - ゲーム登録ファイル（単一ファイル・追加・編集はこの1ファイル）
+// 権利: この登録データ・src/・assets/・thumbs/ のゲームコンテンツは
+//       © Gharacter Junktion（無許諾）。プレイヤー本体は MIT（LICENSE 参照）。
 //
 // GAMES 配列に 1行1ゲームで書きます（各行の末尾カンマは残すこと）。
 //   swf : src/<swf>.json の名前（拡張子なし。thumbs/<swf>.png も同名）
